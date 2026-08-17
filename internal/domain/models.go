@@ -304,14 +304,25 @@ func (s State) TeamMembers(teamID string) []Membership {
 }
 
 func (a Activity) CanClaim(now time.Time) error {
-	if a.Status != ActivityPublished || now.After(a.EndAt) {
+	if a.Status != ActivityPublished || now.After(a.EndAt) || a.CancelledAt != nil {
 		return ErrActivityClosed
 	}
 	return nil
 }
 
+func (a Activity) CanPromote(slot RoleSlot, now time.Time) error {
+	if slot.ActivityID != a.ID || slot.Status == SlotCancelled {
+		return ErrActivityClosed
+	}
+	return a.CanClaim(now)
+}
+
 func (a Activity) WindowOverlaps(other Activity) bool {
 	return a.StartAt.Before(other.EndAt) && other.StartAt.Before(a.EndAt)
+}
+
+func (c Claim) OccupiesSlot() bool {
+	return c.Status == ClaimActive || c.Status == ClaimCheckedIn
 }
 
 func (r ServiceRecord) Duration() (int, error) {

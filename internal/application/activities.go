@@ -128,27 +128,10 @@ func (e *Engine) CancelActivity(ctx context.Context, actor Actor, meta RequestMe
 		if !canManageTeam(state, actor, activity.TeamID) || activity.Status == domain.ActivityCancelled || activity.Status == domain.ActivityCompleted {
 			return domain.ErrForbidden
 		}
+		activity.Status = domain.ActivityCancelled
 		activity.CancelledAt = &now
 		state.Activities[activityID] = activity
-		for id, slot := range state.Slots {
-			if slot.ActivityID == activityID {
-				slot.Status = domain.SlotOpen
-				state.Slots[id] = slot
-			}
-		}
-		for id, claim := range state.Claims {
-			if claim.ActivityID == activityID && claim.Status == domain.ClaimActive {
-				claim.Status = domain.ClaimCancelled
-				state.Claims[id] = claim
-				e.addNotice(state, claim.UserID, "activity_cancelled", "你认领的志愿活动已取消", now)
-				notifyUsers = append(notifyUsers, claim.UserID)
-			}
-		}
-		for id, slot := range state.Slots {
-			if slot.ActivityID == activityID {
-				recalculateSlotStatus(state, id)
-			}
-		}
+		notifyUsers = cancelActivityAssignments(state, activityID, now, e.addNotice)
 		return nil
 	})
 	if err == nil {
@@ -157,6 +140,31 @@ func (e *Engine) CancelActivity(ctx context.Context, actor Actor, meta RequestMe
 		}
 	}
 	return err
+}
+
+func cancelActivityAssignments(state *domain.State, activityID string, now time.Time, addNotice func(*domain.State, string, string, string, time.Time)) []string {
+	for slotID, slot := range state.Slots {
+		if slot.ActivityID != activityID {
+			continue
+		}
+		slot.Status = domain.SlotCancelled
+		state.Slots[slotID] = slot
+	}
+
+	notifyUsers := make([]string, 0)
+	for claimID, claim := range state.Claims {
+		if claim.ActivityID != activityID {
+			continue
+		}
+		if claim.Status != domain.ClaimActive && claim.Status != domain.ClaimWaitlisted {
+			continue
+		}
+		claim.Status = domain.ClaimCancelled
+		state.Claims[claimID] = claim
+		addNotice(state, claim.UserID, "activity_cancelled", "你认领的志愿活动已取消", now)
+		notifyUsers = append(notifyUsers, claim.UserID)
+	}
+	return notifyUsers
 }
 
 func (e *Engine) CreateSlot(ctx context.Context, actor Actor, meta RequestMeta, request CreateSlotRequest) (domain.RoleSlot, error) {
@@ -298,9 +306,16 @@ func (e *Engine) promoteFirstWaiter(state *domain.State, slotID string, now time
 	if !ok {
 		return domain.ErrNotFound
 	}
+	activity, ok := state.Activities[slot.ActivityID]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	if err := activity.CanPromote(slot, now); err != nil {
+		return err
+	}
 	active := 0
 	for _, claim := range state.Claims {
-		if claim.SlotID == slotID && (claim.Status == domain.ClaimActive || claim.Status == domain.ClaimCheckedIn) {
+		if claim.SlotID == slotID && claim.OccupiesSlot() {
 			active++
 		}
 	}
@@ -310,11 +325,10 @@ func (e *Engine) promoteFirstWaiter(state *domain.State, slotID string, now time
 	}
 
 	var candidate *domain.Claim
-	for id, claim := range state.Claims {
-		if claim.SlotID == slotID && claim.Status == domain.ClaimWaitlisted && (candidate == nil || claim.ClaimedAt.Before(candidate.ClaimedAt)) {
+	for _, claim := range state.Claims {
+		if claim.SlotID == slotID && claim.Status == domain.ClaimWaitlisted && isActiveTeamMember(state, activity.TeamID, claim.UserID) && (candidate == nil || claim.ClaimedAt.Before(candidate.ClaimedAt)) {
 			copy := claim
 			candidate = &copy
-			_ = id
 		}
 	}
 	if candidate == nil {
@@ -339,7 +353,7 @@ func recalculateSlotStatus(state *domain.State, slotID string) {
 	}
 	active := 0
 	for _, claim := range state.Claims {
-		if claim.SlotID == slotID && (claim.Status == domain.ClaimActive || claim.Status == domain.ClaimCheckedIn) {
+		if claim.SlotID == slotID && claim.OccupiesSlot() {
 			active++
 		}
 	}

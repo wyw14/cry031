@@ -30,6 +30,18 @@ type JoinRequest struct {
 	InviteCode string
 }
 
+func isActiveTeamMember(state *domain.State, teamID, userID string) bool {
+	if state == nil {
+		return false
+	}
+	for _, membership := range state.Memberships {
+		if membership.TeamID == teamID && membership.UserID == userID {
+			return membership.Status == domain.MembershipActive
+		}
+	}
+	return false
+}
+
 func (e *Engine) DiscoverTeams(ctx context.Context, filter TeamFilter) (Page[domain.Team], error) {
 	state, err := e.read(ctx)
 	if err != nil {

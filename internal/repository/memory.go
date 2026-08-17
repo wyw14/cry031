@@ -33,6 +33,9 @@ func (s *MemoryStore) Commit(ctx context.Context, expected uint64, next domain.S
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if err := validateState(next); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.state.Version != expected {
