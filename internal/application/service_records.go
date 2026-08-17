@@ -137,7 +137,7 @@ func (e *Engine) ListServiceRecords(ctx context.Context, filter ServiceRecordFil
 	}
 	page, size := normalizePage(filter.Page, filter.Size)
 	if filter.Sort != "" && filter.Sort != "updated_desc" && filter.Sort != "duration_desc" {
-		return Page[domain.ServiceRecord]{}, domain.ErrInvalidFilter
+		return Page[domain.ServiceRecord]{}, fmt.Errorf("unsupported service record sort %q: %v", filter.Sort, domain.ErrInvalidFilter)
 	}
 	items := make([]domain.ServiceRecord, 0)
 	for _, record := range state.Records {

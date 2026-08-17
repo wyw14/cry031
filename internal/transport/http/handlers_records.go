@@ -79,7 +79,7 @@ func (a *API) listServiceRecords(c *gin.Context) {
 	size, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 	result, err := a.engine.ListServiceRecords(c.Request.Context(), application.ServiceRecordFilter{UserID: userID, TeamID: c.Query("team_id"), Status: domain.ServiceStatus(c.Query("status")), Sort: c.Query("sort"), Page: page, Size: size})
 	if err != nil {
-		writeError(c, err, nil)
+		writeRecordListError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, result)

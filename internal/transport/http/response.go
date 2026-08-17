@@ -61,6 +61,18 @@ func writeError(c *gin.Context, err error, fields map[string]string) {
 	c.JSON(status, errorEnvelope{Error: apiError{Code: code, Message: message, Fields: fields, RequestID: middleware.GetRequestID(c)}})
 }
 
+func writeRecordListError(c *gin.Context, err error) {
+	status, code, message := http.StatusInternalServerError, "internal_error", "服务器内部错误"
+	if errors.Is(err, domain.ErrInvalidFilter) {
+		status, code, message = http.StatusBadRequest, "invalid_filter", err.Error()
+	}
+	c.JSON(status, errorEnvelope{Error: apiError{
+		Code:      code,
+		Message:   message,
+		RequestID: c.Request.Header.Get("Request-Id"),
+	}})
+}
+
 func actorAndMeta(c *gin.Context) (application.Actor, application.RequestMeta) {
 	return middleware.GetActor(c), application.RequestMeta{RequestID: middleware.GetRequestID(c), IdempotencyKey: c.GetHeader("Idempotency-Key")}
 }
