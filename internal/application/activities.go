@@ -400,3 +400,28 @@ func (e *Engine) CompleteActivity(ctx context.Context, actor Actor, meta Request
 		return nil
 	})
 }
+
+func completedRecapCandidates(state domain.State) []domain.RecapCandidate {
+	activityIDs := make(map[string]struct{})
+	slotCounts := make(map[string]int)
+	for _, slot := range state.Slots {
+		if slot.Status == domain.SlotCancelled {
+			continue
+		}
+		activityIDs[slot.ActivityID] = struct{}{}
+		slotCounts[slot.ActivityID]++
+	}
+
+	candidates := make([]domain.RecapCandidate, 0, len(activityIDs))
+	for activityID := range activityIDs {
+		activity, ok := state.Activities[activityID]
+		if !ok {
+			continue
+		}
+		candidates = append(candidates, domain.RecapCandidate{
+			Activity:             activity,
+			OperationalSlotCount: slotCounts[activityID],
+		})
+	}
+	return candidates
+}

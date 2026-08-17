@@ -232,10 +232,21 @@ func (e *Engine) LeaderDashboard(ctx context.Context, actor Actor, teamID string
 			dashboard.OpenRisks = append(dashboard.OpenRisks, risk)
 		}
 	}
-	for _, activity := range state.Activities {
-		if activity.TeamID == teamID && activity.Status == domain.ActivityCompleted {
-			dashboard.CompletedRecaps = append(dashboard.CompletedRecaps, activity)
-		}
-	}
+	dashboard.CompletedRecaps = projectCompletedRecaps(state, teamID)
 	return dashboard, nil
+}
+
+func projectCompletedRecaps(state domain.State, teamID string) []domain.Activity {
+	candidates := completedRecapCandidates(state)
+	recaps := make([]domain.Activity, 0, len(candidates))
+	for _, candidate := range candidates {
+		if !candidate.VisibleForTeam(teamID) || candidate.OperationalSlotCount == 0 {
+			continue
+		}
+		recaps = append(recaps, candidate.Activity)
+	}
+	sort.SliceStable(recaps, func(i, j int) bool {
+		return recaps[i].EndAt.After(recaps[j].EndAt)
+	})
+	return recaps
 }
