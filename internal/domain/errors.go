@@ -1,6 +1,9 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
 	ErrNotFound           = errors.New("resource not found")
@@ -16,3 +19,18 @@ var (
 	ErrUnacknowledgedRisk = errors.New("handoff still requires acknowledgement")
 	ErrInvalidFilter      = errors.New("unsupported filter or sort value")
 )
+
+type FilterError struct {
+	Field string
+	Value string
+}
+
+func (e *FilterError) Error() string {
+	return fmt.Sprintf("unsupported %s value %q", e.Field, e.Value)
+}
+
+func (e *FilterError) Unwrap() error { return ErrInvalidFilter }
+
+func NewFilterError(field, value string) error {
+	return &FilterError{Field: field, Value: value}
+}

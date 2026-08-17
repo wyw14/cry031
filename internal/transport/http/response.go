@@ -42,6 +42,7 @@ func (a *API) bind(c *gin.Context, target any) bool {
 
 func writeError(c *gin.Context, err error, fields map[string]string) {
 	status, code, message := http.StatusInternalServerError, "internal_error", "服务器内部错误"
+	var filterErr *domain.FilterError
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		status, code, message = http.StatusNotFound, "not_found", "资源不存在"
@@ -51,6 +52,12 @@ func writeError(c *gin.Context, err error, fields map[string]string) {
 		status, code, message = http.StatusConflict, "business_conflict", err.Error()
 	case errors.Is(err, domain.ErrInvalidState), errors.Is(err, domain.ErrInvalidDuration), errors.Is(err, domain.ErrInvalidCorrection), errors.Is(err, domain.ErrActivityClosed), errors.Is(err, domain.ErrUnacknowledgedRisk):
 		status, code, message = http.StatusUnprocessableEntity, "invalid_business_state", err.Error()
+	case errors.As(err, &filterErr):
+		status, code, message = http.StatusBadRequest, "invalid_filter", filterErr.Error()
+		if fields == nil {
+			fields = map[string]string{}
+		}
+		fields[filterErr.Field] = "不支持的筛选或排序值"
 	case errors.Is(err, domain.ErrInvalidFilter):
 		status, code, message = http.StatusBadRequest, "invalid_filter", err.Error()
 	default:
@@ -59,18 +66,6 @@ func writeError(c *gin.Context, err error, fields map[string]string) {
 		}
 	}
 	c.JSON(status, errorEnvelope{Error: apiError{Code: code, Message: message, Fields: fields, RequestID: middleware.GetRequestID(c)}})
-}
-
-func writeRecordListError(c *gin.Context, err error) {
-	status, code, message := http.StatusInternalServerError, "internal_error", "服务器内部错误"
-	if errors.Is(err, domain.ErrInvalidFilter) {
-		status, code, message = http.StatusBadRequest, "invalid_filter", err.Error()
-	}
-	c.JSON(status, errorEnvelope{Error: apiError{
-		Code:      code,
-		Message:   message,
-		RequestID: c.Request.Header.Get("Request-Id"),
-	}})
 }
 
 func actorAndMeta(c *gin.Context) (application.Actor, application.RequestMeta) {
