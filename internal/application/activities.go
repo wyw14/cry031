@@ -177,7 +177,7 @@ func (e *Engine) CreateSlot(ctx context.Context, actor Actor, meta RequestMeta, 
 
 func (e *Engine) ClaimSlot(ctx context.Context, actor Actor, meta RequestMeta, slotID string) (domain.Claim, error) {
 	var created domain.Claim
-	err := e.transact(ctx, actor, meta, func(state *domain.State, now time.Time) error {
+	err := e.transactClaim(ctx, actor, meta, slotID, func(state *domain.State, now time.Time) error {
 		idem := idempotencyKey(actor, meta, "claim-slot:"+slotID)
 		if claimID := idempotencyLookup(state, idem); claimID != "" {
 			if existing, ok := state.Claims[claimID]; ok {
