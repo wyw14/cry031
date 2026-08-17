@@ -94,7 +94,7 @@ func (e *Engine) ConfirmService(ctx context.Context, actor Actor, meta RequestMe
 			original.UpdatedAt = now
 			state.Records[original.ID] = original
 		}
-		e.addNotice(state, record.UserID, "service_confirmed", "你的服务记录已复核", now)
+		e.addNotice(state, record.UserID, "service_confirmed", "你的服务记录已复核", domain.NoticeSource{Type: "service_record", ID: record.ID}, now)
 		notifyUser = record.UserID
 		return nil
 	})

@@ -57,7 +57,7 @@ func (e *Engine) CreateRisk(ctx context.Context, actor Actor, meta RequestMeta, 
 		created = domain.RiskItem{ID: newID("risk"), ActivityID: request.ActivityID, TeamID: activity.TeamID, Title: strings.TrimSpace(request.Title), Severity: request.Severity, Description: strings.TrimSpace(request.Description), OwnerID: request.OwnerID, Status: domain.RiskOpen, DueAt: request.DueAt.UTC()}
 		state.Risks[created.ID] = created
 		rememberIdempotency(state, idem, created.ID)
-		e.addNotice(state, request.OwnerID, "risk_assigned", "你有新的现场风险跟进事项", now)
+		e.addNotice(state, request.OwnerID, "risk_assigned", "你有新的现场风险跟进事项", domain.NoticeSource{Type: "risk", ID: created.ID}, now)
 		return nil
 	})
 	return created, err
@@ -101,7 +101,7 @@ func (e *Engine) AddFollowUp(ctx context.Context, actor Actor, meta RequestMeta,
 		state.FollowUps[created.ID] = created
 		risk.Status = domain.RiskInProgress
 		state.Risks[riskID] = risk
-		e.addNotice(state, ownerID, "followup_assigned", "你有新的风险跟进任务", now)
+		e.addNotice(state, ownerID, "followup_assigned", "你有新的风险跟进任务", domain.NoticeSource{Type: "follow_up", ID: created.ID}, now)
 		return nil
 	})
 	return created, err
@@ -131,7 +131,7 @@ func (e *Engine) CreateHandoff(ctx context.Context, actor Actor, meta RequestMet
 		created = domain.Handoff{ID: newID("handoff"), ActivityID: risk.ActivityID, RiskID: risk.ID, FromUserID: actor.UserID, ToUserID: request.ToUserID, Status: domain.HandoffPending, Note: strings.TrimSpace(request.Note), DueAt: request.DueAt.UTC()}
 		state.Handoffs[created.ID] = created
 		rememberIdempotency(state, idem, created.ID)
-		e.addNotice(state, request.ToUserID, "handoff_pending", "有一项现场风险等待你确认交接", now)
+		e.addNotice(state, request.ToUserID, "handoff_pending", "有一项现场风险等待你确认交接", domain.NoticeSource{Type: "handoff", ID: created.ID}, now)
 		return nil
 	})
 	return created, err
@@ -174,7 +174,7 @@ func (e *Engine) CreateAnnouncement(ctx context.Context, actor Actor, meta Reque
 		rememberIdempotency(state, idem, created.ID)
 		for _, member := range state.Memberships {
 			if member.TeamID == teamID && member.Status == domain.MembershipActive {
-				e.addNotice(state, member.UserID, "announcement", created.Title, now)
+				e.addNotice(state, member.UserID, "announcement", created.Title, domain.NoticeSource{Type: "announcement", ID: created.ID}, now)
 			}
 		}
 		return nil

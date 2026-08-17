@@ -47,14 +47,20 @@ func (e *Engine) notify(ctx context.Context, userID, kind, message string) {
 	}
 }
 
-func (e *Engine) addNotice(state *domain.State, userID, kind, message string, now time.Time) {
+func (e *Engine) addNotice(state *domain.State, userID, kind, message string, source domain.NoticeSource, now time.Time) {
+	if strings.TrimSpace(userID) == "" || !source.Valid() {
+		return
+	}
 	for _, existing := range state.Notices {
-		if existing.UserID == userID && existing.Kind == kind && existing.Message == message {
+		if existing.SameDelivery(userID, kind, source) {
 			return
 		}
 	}
 	id := newID("notice")
-	state.Notices[id] = domain.Notice{ID: id, UserID: userID, Kind: kind, Message: message, CreatedAt: now}
+	state.Notices[id] = domain.Notice{
+		ID: id, UserID: userID, Kind: kind, Message: message,
+		ResourceType: source.Type, ResourceID: source.ID, CreatedAt: now,
+	}
 }
 
 func mustUser(state *domain.State, userID string) (domain.User, error) {

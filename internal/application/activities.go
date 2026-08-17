@@ -141,7 +141,7 @@ func (e *Engine) CancelActivity(ctx context.Context, actor Actor, meta RequestMe
 			if claim.ActivityID == activityID && (claim.Status == domain.ClaimActive || claim.Status == domain.ClaimWaitlisted) {
 				claim.Status = domain.ClaimCancelled
 				state.Claims[id] = claim
-				e.addNotice(state, claim.UserID, "activity_cancelled", "你认领的志愿活动已取消", now)
+				e.addNotice(state, claim.UserID, "activity_cancelled", "你认领的志愿活动已取消", domain.NoticeSource{Type: "activity", ID: activity.ID}, now)
 				notifyUsers = append(notifyUsers, claim.UserID)
 			}
 		}
@@ -232,7 +232,7 @@ func (e *Engine) ClaimSlot(ctx context.Context, actor Actor, meta RequestMeta, s
 		state.Claims[created.ID] = created
 		rememberIdempotency(state, idem, created.ID)
 		if status == domain.ClaimActive {
-			e.addNotice(state, actor.UserID, "claim_confirmed", "岗位认领成功", now)
+			e.addNotice(state, actor.UserID, "claim_confirmed", "岗位认领成功", domain.NoticeSource{Type: "claim", ID: created.ID}, now)
 		}
 		return nil
 	})

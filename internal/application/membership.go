@@ -122,7 +122,7 @@ func (e *Engine) ApproveMembership(ctx context.Context, actor Actor, meta Reques
 		membership.Status = domain.MembershipActive
 		membership.Events = append(membership.Events, domain.MembershipEvent{ID: newID("member-event"), TeamID: membership.TeamID, UserID: membership.UserID, Action: "approve", From: string(domain.MembershipPending), To: string(domain.MembershipActive), ActorID: actor.UserID, CreatedAt: now})
 		state.Memberships[membershipID] = membership
-		e.addNotice(state, membership.UserID, "membership", "你的志愿小队申请已通过", now)
+		e.addNotice(state, membership.UserID, "membership", "你的志愿小队申请已通过", domain.NoticeSource{Type: "membership", ID: membership.ID}, now)
 		notifyUser = membership.UserID
 		return nil
 	})

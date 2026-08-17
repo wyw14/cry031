@@ -252,6 +252,23 @@ type Notice struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
+type NoticeSource struct {
+	Type string
+	ID   string
+}
+
+func (s NoticeSource) Valid() bool {
+	return strings.TrimSpace(s.Type) != "" && strings.TrimSpace(s.ID) != ""
+}
+
+func (n Notice) SameDelivery(userID, kind string, source NoticeSource) bool {
+	return source.Valid() &&
+		n.UserID == userID &&
+		n.Kind == kind &&
+		n.ResourceType == source.Type &&
+		n.ResourceID == source.ID
+}
+
 type AuditEvent struct {
 	ID         string    `json:"id"`
 	ActorID    string    `json:"actor_id"`
