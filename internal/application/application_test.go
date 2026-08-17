@@ -121,6 +121,48 @@ func TestPromoteWaitlistDoesNotExceedCapacity(t *testing.T) {
 	}
 }
 
+func TestCancelledActivityCannotReactivateWaitlistedMember(t *testing.T) {
+	engine, store, clock := fixture()
+	activity, err := engine.CreateActivity(context.Background(), captain(), RequestMeta{RequestID: "cancel-create"}, CreateActivityRequest{
+		TeamID: "team-riverside", Title: "取消后的候补", StartAt: clock.Now().Add(24 * time.Hour), EndAt: clock.Now().Add(26 * time.Hour), Location: "社区广场",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.PublishActivity(context.Background(), captain(), RequestMeta{RequestID: "cancel-publish"}, activity.ID); err != nil {
+		t.Fatal(err)
+	}
+	slot, err := engine.CreateSlot(context.Background(), captain(), RequestMeta{RequestID: "cancel-slot"}, CreateSlotRequest{ActivityID: activity.ID, Name: "秩序维护", Capacity: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.ClaimSlot(context.Background(), volunteer(), RequestMeta{RequestID: "cancel-active"}, slot.ID); err != nil {
+		t.Fatal(err)
+	}
+	waiter, err := engine.ClaimSlot(context.Background(), Actor{UserID: "u-new", Role: domain.RoleMember}, RequestMeta{RequestID: "cancel-waiter"}, slot.ID)
+	if err != nil || waiter.Status != domain.ClaimWaitlisted {
+		t.Fatalf("waitlist setup status=%s err=%v", waiter.Status, err)
+	}
+	if err := engine.CancelActivity(context.Background(), captain(), RequestMeta{RequestID: "cancel-activity"}, activity.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.PromoteWaitlist(context.Background(), captain(), RequestMeta{RequestID: "cancel-retry"}, slot.ID); !errors.Is(err, domain.ErrActivityClosed) {
+		t.Fatalf("promotion after cancellation error=%v, want activity closed", err)
+	}
+	state, err := store.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.Activities[activity.ID].Status != domain.ActivityCancelled || state.Slots[slot.ID].Status != domain.SlotCancelled {
+		t.Fatalf("cancelled aggregate activity=%s slot=%s", state.Activities[activity.ID].Status, state.Slots[slot.ID].Status)
+	}
+	for _, claim := range state.Claims {
+		if claim.ActivityID == activity.ID && (claim.Status == domain.ClaimActive || claim.Status == domain.ClaimWaitlisted) {
+			t.Fatalf("claim %s remained live as %s", claim.ID, claim.Status)
+		}
+	}
+}
+
 func TestConcurrentClaimsRespectCapacity(t *testing.T) {
 	engine, _, clock := fixture()
 	activity, err := engine.CreateActivity(context.Background(), captain(), RequestMeta{RequestID: "create"}, CreateActivityRequest{TeamID: "team-riverside", Title: "并发活动", StartAt: clock.Now().Add(24 * time.Hour), EndAt: clock.Now().Add(26 * time.Hour), Location: "广场"})

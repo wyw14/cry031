@@ -304,7 +304,7 @@ func (s State) TeamMembers(teamID string) []Membership {
 }
 
 func (a Activity) CanClaim(now time.Time) error {
-	if a.Status != ActivityPublished || now.After(a.EndAt) || a.CancelledAt != nil {
+	if a.Status != ActivityPublished || now.After(a.EndAt) {
 		return ErrActivityClosed
 	}
 	return nil

@@ -128,21 +128,25 @@ func (e *Engine) CancelActivity(ctx context.Context, actor Actor, meta RequestMe
 		if !canManageTeam(state, actor, activity.TeamID) || activity.Status == domain.ActivityCancelled || activity.Status == domain.ActivityCompleted {
 			return domain.ErrForbidden
 		}
-		activity.Status = domain.ActivityCancelled
 		activity.CancelledAt = &now
 		state.Activities[activityID] = activity
 		for id, slot := range state.Slots {
 			if slot.ActivityID == activityID {
-				slot.Status = domain.SlotCancelled
+				slot.Status = domain.SlotOpen
 				state.Slots[id] = slot
 			}
 		}
 		for id, claim := range state.Claims {
-			if claim.ActivityID == activityID && (claim.Status == domain.ClaimActive || claim.Status == domain.ClaimWaitlisted) {
+			if claim.ActivityID == activityID && claim.Status == domain.ClaimActive {
 				claim.Status = domain.ClaimCancelled
 				state.Claims[id] = claim
 				e.addNotice(state, claim.UserID, "activity_cancelled", "你认领的志愿活动已取消", now)
 				notifyUsers = append(notifyUsers, claim.UserID)
+			}
+		}
+		for id, slot := range state.Slots {
+			if slot.ActivityID == activityID {
+				recalculateSlotStatus(state, id)
 			}
 		}
 		return nil
