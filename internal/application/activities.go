@@ -203,14 +203,8 @@ func (e *Engine) ClaimSlot(ctx context.Context, actor Actor, meta RequestMeta, s
 		if err != nil || membership.Status != domain.MembershipActive {
 			return domain.ErrForbidden
 		}
-		for _, existing := range state.Claims {
-			if existing.UserID != actor.UserID || (existing.Status != domain.ClaimActive && existing.Status != domain.ClaimCheckedIn) {
-				continue
-			}
-			other, ok := state.Activities[existing.ActivityID]
-			if ok && activity.WindowOverlaps(other) {
-				return domain.ErrScheduleConflict
-			}
+		if err := domain.ValidateClaimAvailability(*state, actor.UserID, activity); err != nil {
+			return err
 		}
 		active := 0
 		for _, existing := range state.Claims {

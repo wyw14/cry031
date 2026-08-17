@@ -72,6 +72,9 @@ func (s *PostgresStore) Commit(ctx context.Context, expected uint64, next domain
 	if current != expected {
 		return domain.ErrConflict
 	}
+	if err := domain.ValidateClaimSchedule(next); err != nil {
+		return err
+	}
 	next.Version = current + 1
 	payload, err := json.Marshal(next)
 	if err != nil {

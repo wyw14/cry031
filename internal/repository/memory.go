@@ -38,6 +38,9 @@ func (s *MemoryStore) Commit(ctx context.Context, expected uint64, next domain.S
 	if s.state.Version != expected {
 		return domain.ErrConflict
 	}
+	if err := domain.ValidateClaimSchedule(next); err != nil {
+		return err
+	}
 	next.Version = expected + 1
 	s.state = cloneState(next)
 	return nil
