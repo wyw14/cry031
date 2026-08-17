@@ -9,6 +9,5 @@ type RecapCandidate struct {
 
 func (candidate RecapCandidate) VisibleForTeam(teamID string) bool {
 	return candidate.Activity.TeamID == teamID &&
-		candidate.Activity.Status == ActivityCompleted &&
-		candidate.OperationalSlotCount > 0
+		candidate.Activity.Status == ActivityCompleted
 }

@@ -240,7 +240,7 @@ func projectCompletedRecaps(state domain.State, teamID string) []domain.Activity
 	candidates := completedRecapCandidates(state)
 	recaps := make([]domain.Activity, 0, len(candidates))
 	for _, candidate := range candidates {
-		if !candidate.VisibleForTeam(teamID) || candidate.OperationalSlotCount == 0 {
+		if !candidate.VisibleForTeam(teamID) {
 			continue
 		}
 		recaps = append(recaps, candidate.Activity)

@@ -402,25 +402,18 @@ func (e *Engine) CompleteActivity(ctx context.Context, actor Actor, meta Request
 }
 
 func completedRecapCandidates(state domain.State) []domain.RecapCandidate {
-	activityIDs := make(map[string]struct{})
 	slotCounts := make(map[string]int)
 	for _, slot := range state.Slots {
-		if slot.Status == domain.SlotCancelled {
-			continue
+		if slot.Status != domain.SlotCancelled {
+			slotCounts[slot.ActivityID]++
 		}
-		activityIDs[slot.ActivityID] = struct{}{}
-		slotCounts[slot.ActivityID]++
 	}
 
-	candidates := make([]domain.RecapCandidate, 0, len(activityIDs))
-	for activityID := range activityIDs {
-		activity, ok := state.Activities[activityID]
-		if !ok {
-			continue
-		}
+	candidates := make([]domain.RecapCandidate, 0, len(state.Activities))
+	for _, activity := range state.Activities {
 		candidates = append(candidates, domain.RecapCandidate{
 			Activity:             activity,
-			OperationalSlotCount: slotCounts[activityID],
+			OperationalSlotCount: slotCounts[activity.ID],
 		})
 	}
 	return candidates
