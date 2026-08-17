@@ -48,6 +48,11 @@ func (e *Engine) notify(ctx context.Context, userID, kind, message string) {
 }
 
 func (e *Engine) addNotice(state *domain.State, userID, kind, message string, now time.Time) {
+	for _, existing := range state.Notices {
+		if existing.UserID == userID && existing.Kind == kind && existing.Message == message {
+			return
+		}
+	}
 	id := newID("notice")
 	state.Notices[id] = domain.Notice{ID: id, UserID: userID, Kind: kind, Message: message, CreatedAt: now}
 }

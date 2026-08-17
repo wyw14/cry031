@@ -334,6 +334,80 @@ func TestAnnouncementCreatesLocalNotice(t *testing.T) {
 	}
 }
 
+func TestAnnouncementReminderIdentitySeparatesSameTitlePublications(t *testing.T) {
+	now := time.Date(2026, 8, 17, 8, 0, 0, 0, time.UTC)
+	store := repository.NewMemoryStore(repository.DemoState(now))
+	notifier := &service.LocalNotifier{}
+	engine := NewEngine(store, &mutableClock{now: now}, notifier)
+
+	first, err := engine.CreateAnnouncement(
+		context.Background(), captain(),
+		RequestMeta{RequestID: "publish-morning", IdempotencyKey: "assembly-morning"},
+		"team-riverside", "周末集合调整", "上午集合改到社区东门",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err := engine.CreateAnnouncement(
+		context.Background(), captain(),
+		RequestMeta{RequestID: "publish-morning-retry", IdempotencyKey: "assembly-morning"},
+		"team-riverside", "周末集合调整", "上午集合改到社区东门",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retry.ID != first.ID {
+		t.Fatalf("idempotent retry created another announcement: %s != %s", retry.ID, first.ID)
+	}
+
+	second, err := engine.CreateAnnouncement(
+		context.Background(), captain(),
+		RequestMeta{RequestID: "publish-afternoon", IdempotencyKey: "assembly-afternoon"},
+		"team-riverside", "周末集合调整", "下午集合改到社区西门",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ID == first.ID {
+		t.Fatal("distinct announcement reused the first resource")
+	}
+
+	state, err := store.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	announcementCount := 0
+	for _, announcement := range state.Announcements {
+		if announcement.TeamID == "team-riverside" && announcement.Title == "周末集合调整" {
+			announcementCount++
+		}
+	}
+	if announcementCount != 2 {
+		t.Fatalf("announcement count = %d", announcementCount)
+	}
+
+	notices, err := engine.ListNotices(context.Background(), volunteer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := map[string]bool{}
+	matching := 0
+	for _, notice := range notices {
+		if notice.Kind == "announcement" && notice.Message == "周末集合调整" {
+			matching++
+			if notice.ResourceType == "announcement" {
+				sources[notice.ResourceID] = true
+			}
+		}
+	}
+	if matching != 2 || len(sources) != 2 || !sources[first.ID] || !sources[second.ID] {
+		t.Fatalf("announcement reminders=%d sources=%#v", matching, sources)
+	}
+	if events := notifier.Events(); len(events) != 0 {
+		t.Fatalf("announcement unexpectedly used external notifier: %#v", events)
+	}
+}
+
 func TestListRejectsUnknownSort(t *testing.T) {
 	engine, _, _ := fixture()
 	if _, err := engine.DiscoverTeams(context.Background(), TeamFilter{Sort: "drop_table"}); !errors.Is(err, domain.ErrInvalidFilter) {

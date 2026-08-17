@@ -159,11 +159,19 @@ func (e *Engine) AcknowledgeHandoff(ctx context.Context, actor Actor, meta Reque
 func (e *Engine) CreateAnnouncement(ctx context.Context, actor Actor, meta RequestMeta, teamID, title, body string) (domain.Announcement, error) {
 	var created domain.Announcement
 	err := e.transact(ctx, actor, meta, func(state *domain.State, now time.Time) error {
+		idem := idempotencyKey(actor, meta, "create-announcement:"+teamID)
+		if announcementID := idempotencyLookup(state, idem); announcementID != "" {
+			if existing, ok := state.Announcements[announcementID]; ok {
+				created = existing
+				return nil
+			}
+		}
 		if !canManageTeam(state, actor, teamID) {
 			return domain.ErrForbidden
 		}
 		created = domain.Announcement{ID: newID("announcement"), TeamID: teamID, AuthorID: actor.UserID, Title: strings.TrimSpace(title), Body: strings.TrimSpace(body), CreatedAt: now}
 		state.Announcements[created.ID] = created
+		rememberIdempotency(state, idem, created.ID)
 		for _, member := range state.Memberships {
 			if member.TeamID == teamID && member.Status == domain.MembershipActive {
 				e.addNotice(state, member.UserID, "announcement", created.Title, now)

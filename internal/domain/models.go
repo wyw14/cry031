@@ -242,12 +242,14 @@ type Announcement struct {
 }
 
 type Notice struct {
-	ID        string    `json:"id"`
-	UserID    string    `json:"user_id"`
-	Kind      string    `json:"kind"`
-	Message   string    `json:"message"`
-	Read      bool      `json:"read"`
-	CreatedAt time.Time `json:"created_at"`
+	ID           string    `json:"id"`
+	UserID       string    `json:"user_id"`
+	Kind         string    `json:"kind"`
+	Message      string    `json:"message"`
+	ResourceType string    `json:"resource_type,omitempty"`
+	ResourceID   string    `json:"resource_id,omitempty"`
+	Read         bool      `json:"read"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 type AuditEvent struct {
